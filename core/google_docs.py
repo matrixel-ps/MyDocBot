@@ -120,11 +120,30 @@ def is_transient_ssl_error(e):
     return isinstance(e, ssl.SSLError) and not isinstance(e, ssl.SSLCertVerificationError)
 
 
-def _api_call_with_retry(fn, max_retries=3):
+def _drop_pooled_connections(service):
+    """Close and forget the pooled connections of service's httplib2.Http (B13).
+    httplib2 keeps a connection in Http.connections after a failed send, so a
+    retry would reuse the dead socket. The Http sits behind the google-auth
+    AuthorizedHttp wrapper (service._http.http). Never raises."""
+    http = getattr(service, '_http', None)
+    http = getattr(http, 'http', http)
+    pool = getattr(http, 'connections', None)
+    if not isinstance(pool, dict):
+        return
+    for conn in list(pool.values()):
+        try:
+            conn.close()
+        except Exception:
+            pass
+    pool.clear()
+
+
+def _api_call_with_retry(fn, max_retries=3, service=None):
     """Call fn(), retrying HTTP 429/5xx, ConnectionError, TimeoutError and
     transient SSL errors (see is_transient_ssl_error) up to max_retries attempts
     with 1 s, 2 s, ... between them (3 attempts = 3 s of waiting). Offline
-    errors (see is_offline_error) and other errors raise at once."""
+    errors (see is_offline_error) and other errors raise at once. With service,
+    the pooled connections are dropped before retrying a connection or SSL error."""
     for attempt in range(max_retries):
         try:
             return fn()
@@ -135,6 +154,8 @@ def _api_call_with_retry(fn, max_retries=3):
             raise
         except (ConnectionError, TimeoutError, ssl.SSLError) as e:
             if attempt < max_retries - 1 and (not isinstance(e, ssl.SSLError) or is_transient_ssl_error(e)):
+                if service is not None:
+                    _drop_pooled_connections(service)
                 time.sleep(1 * (2 ** attempt))
                 continue
             raise
@@ -152,7 +173,8 @@ def fetch_doc(service, doc_id, fields=CONTENT_FIELDS):
     """The document (title + text only, by default), with retry. Raises on failure.
     A fetch that includes the title also refreshes the title cache."""
     doc = _api_call_with_retry(
-        lambda: service.documents().get(documentId=doc_id, fields=fields).execute()
+        lambda: service.documents().get(documentId=doc_id, fields=fields).execute(),
+        service=service,
     )
     if 'title' in doc:
         _TITLE_CACHE[doc_id] = doc['title']
@@ -225,7 +247,8 @@ def try_prepend(service, doc_id, text):
         _api_call_with_retry(
             lambda: service.documents().batchUpdate(
                 documentId=doc_id, body=request_body
-            ).execute()
+            ).execute(),
+            service=service,
         )
         return None
     except Exception as e:
@@ -279,7 +302,8 @@ def try_undo(service, doc_id, written):
         body['writeControl'] = {'requiredRevisionId': doc['revisionId']}
     try:
         _api_call_with_retry(
-            lambda: service.documents().batchUpdate(documentId=doc_id, body=body).execute()
+            lambda: service.documents().batchUpdate(documentId=doc_id, body=body).execute(),
+            service=service,
         )
         return "undone"
     except Exception as e:

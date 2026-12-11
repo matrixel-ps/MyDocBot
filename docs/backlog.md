@@ -28,7 +28,6 @@ here instead of keeping their own lists. Finished work is recorded in
 
 | ID | Task | Status | Pri | Size | Location | Notes |
 |---|---|---|---|---|---|---|
-| B13 | **A `BrokenPipeError` on send fails all 3 retries** | open | low | S | core/google_docs.py `_api_call_with_retry` | Seen once in the bot's journal (2026-11-15 14:20, `Watch: can't read log — BrokenPipeError`). It is a `ConnectionError`, so it is retried, but httplib2 keeps the connection in its pool when `conn.request()` (the send) raises a `socket.error` other than ENETUNREACH/EADDRNOTAVAIL: only timeouts are popped from `Http.connections`. So every retry reuses the dead socket. Fix idea: before retrying a `ConnectionError`/`SSLError`, close the pooled connections (`service._http.http.connections`, via the google-auth `AuthorizedHttp` wrapper), with a test. Watch the journal first to see how often it happens after B12. |
 
 ## Privacy & repo hygiene
 

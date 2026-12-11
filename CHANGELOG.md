@@ -6,6 +6,12 @@ Open work (bugs, planned features) is tracked in [`docs/backlog.md`](docs/backlo
 
 ## [Unreleased]
 
+### Fixed
+- **A `BrokenPipeError` no longer fails all retries (B13):** before retrying a
+  `ConnectionError` or transient `ssl.SSLError`, `_api_call_with_retry` closes
+  and drops the pooled connections of the service's `httplib2.Http`, so the
+  retry opens a fresh socket instead of reusing the dead one.
+
 ## [0.1.1] - 2026-11-15
 
 Security settings for the public repo.
