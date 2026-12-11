@@ -96,3 +96,70 @@ def save_read_config(config):
 def resolve_read_alias(config, alias):
     aliases = config.get("aliases", {})
     return aliases.get(alias)
+
+
+# ---- single-change updates (A7) ----
+# Each takes the config file's lock, reloads it from disk, applies only its one
+# change, saves, and refreshes the caller's in-memory `session` copy from the
+# result, so another process's changes made since startup are kept.
+
+def _update(read, mutate, session):
+    path = READ_CONFIG_PATH if read else CONFIG_PATH
+    load = load_read_config if read else load_config
+    save = save_read_config if read else save_config
+    with storage.locked(path):
+        cfg = load()
+        cfg.setdefault("aliases", {})
+        result = mutate(cfg)
+        if result is None:
+            save(cfg)
+    if session is not None and session is not cfg:
+        session.clear()
+        session.update(cfg)
+    return result  # None = saved; otherwise the reason it was not
+
+
+def add_alias(session, alias, doc_id, read=False):
+    def mutate(cfg):
+        if alias in cfg["aliases"]:
+            return "exists"
+        cfg["aliases"][alias] = doc_id
+    return _update(read, mutate, session)
+
+
+def remove_alias(session, alias, read=False):
+    def mutate(cfg):
+        cfg["aliases"].pop(alias, None)
+        if cfg.get("default") == alias:
+            cfg["default"] = next(iter(cfg["aliases"])) if cfg["aliases"] else ""
+    return _update(read, mutate, session)
+
+
+def rename_alias(session, old, new, read=False):
+    fallback_id = session.get("aliases", {}).get(old) if session else None
+
+    def mutate(cfg):
+        aliases = cfg["aliases"]
+        if new in aliases:
+            return "exists"
+        if old in aliases:
+            aliases[new] = aliases.pop(old)
+        elif fallback_id is not None:  # gone from disk: keep the session's doc
+            aliases[new] = fallback_id
+        else:
+            return "missing"
+        if cfg.get("default") == old or (session and session.get("default") == old):
+            cfg["default"] = new
+    return _update(read, mutate, session)
+
+
+def set_default(session, alias, read=False):
+    def mutate(cfg):
+        cfg["default"] = alias
+    return _update(read, mutate, session)
+
+
+def set_history_size(session, value, read=False):
+    def mutate(cfg):
+        cfg["history_size"] = int(value)
+    return _update(read, mutate, session)

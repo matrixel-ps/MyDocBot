@@ -294,8 +294,9 @@ def cmd_add(svc_config, args):
     if alias in aliases:
         print(f"Alias '{alias}' already exists. Use /remove first or pick another name.")
         return
-    aliases[alias] = doc_id
-    config.save_config(svc_config)
+    if config.add_alias(svc_config, alias, doc_id):
+        print(f"Alias '{alias}' already exists. Use /remove first or pick another name.")
+        return
     print(f"--- Added alias '{alias}' ({doc_id}) ---")
 
 
@@ -312,11 +313,7 @@ def cmd_remove(svc_config, args, current_alias):
     if confirm.lower() != 'y':
         print("Canceled.")
         return False
-    aliases.pop(alias)
-    default = svc_config.get("default")
-    if alias == default:
-        svc_config["default"] = next(iter(aliases)) if aliases else ""
-    config.save_config(svc_config)
+    config.remove_alias(svc_config, alias)
     print(f"--- Removed '{alias}' ---")
     return True
 
@@ -337,10 +334,9 @@ def cmd_rename(svc_config, args):
     if new in aliases:
         print(f"Alias '{new}' already exists.")
         return
-    aliases[new] = aliases.pop(old)
-    if svc_config.get("default") == old:
-        svc_config["default"] = new
-    config.save_config(svc_config)
+    if config.rename_alias(svc_config, old, new):
+        print(f"Alias '{new}' already exists.")
+        return
     print(f"--- Renamed '{old}' -> '{new}' ---")
 
 
@@ -483,8 +479,7 @@ def cmd_config(svc_config, args):
             if not valid:
                 print(f"Invalid value: {msg}")
                 return
-            svc_config["history_size"] = int(value)
-            config.save_config(svc_config)
+            config.set_history_size(svc_config, value)
             print(f"--- history_size set to {value}. "
                   "Takes effect on next /switch or restart. ---")
         else:

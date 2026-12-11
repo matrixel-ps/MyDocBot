@@ -7,6 +7,12 @@ Open work (bugs, planned features) is tracked in [`docs/backlog.md`](docs/backlo
 ## [Unreleased]
 
 ### Fixed
+- **Config saves no longer overwrite another process's changes (A7):** adding,
+  removing or renaming an alias, and setting the history size (CLI, TUI and
+  read-only TUI), now take the config file's lock, reload it from disk, apply
+  only that one change, save, and refresh the session copy. An alias added by
+  another process while a session is open is kept. On-disk format, validation
+  and messages are unchanged.
 - **A `BrokenPipeError` no longer fails all retries (B13):** before retrying a
   `ConnectionError` or transient `ssl.SSLError`, `_api_call_with_retry` closes
   and drops the pooled connections of the service's `httplib2.Http`, so the

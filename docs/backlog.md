@@ -21,8 +21,7 @@ here instead of keeping their own lists. Finished work is recorded in
 
 ## Suggested order
 
-1. **A7:** config saves that don't overwrite another process's changes.
-2. **F9:** multi-doc tag aggregation.
+1. **F9:** multi-doc tag aggregation.
 
 ## Bugs
 
@@ -49,7 +48,6 @@ here instead of keeping their own lists. Finished work is recorded in
 
 | ID | Task | Status | Pri | Size | Location | Notes |
 |---|---|---|---|---|---|---|
-| A7 | **Config saves overwrite changes made by another process** | open | low | S | core/commands.py, mydocbot_app.py `save_config` callers, main.py | The CLI and TUI load `docs_config.json` / `read_config.json` once at startup and later save that whole session copy, so an alias added in one process is lost when another saves. A6's lock doesn't help: there is no short load-modify-save to wrap. Fix by reloading under `storage.locked()` and applying just the one change (add/remove/rename alias, set default, history size). |
 
 ## Docs & agent workflow
 

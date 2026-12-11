@@ -174,7 +174,8 @@ on the next poll. Written atomically, 0600 (decision 57). Corrupt → quarantine
 also takes `pending_queue.json.flush.lock` without waiting; if another flush
 holds it, it returns at once. The queue lock isn't held during Google calls;
 `_save_flush_result()` reapplies the flush to the queue as it is then. The
-configs are not locked (backlog A7).
+config saves (`config.add_alias` and friends) lock the config file, reload it,
+apply one change and save, so another process's changes survive (A7).
 
 ## Design notes
 
