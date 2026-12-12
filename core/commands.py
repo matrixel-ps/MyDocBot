@@ -334,8 +334,9 @@ def cmd_rename(svc_config, args):
     if new in aliases:
         print(f"Alias '{new}' already exists.")
         return
-    if config.rename_alias(svc_config, old, new):
-        print(f"Alias '{new}' already exists.")
+    reason = config.rename_alias(svc_config, old, new)
+    if reason:
+        print(config.alias_failure_message(reason, new if reason == "exists" else old))
         return
     print(f"--- Renamed '{old}' -> '{new}' ---")
 

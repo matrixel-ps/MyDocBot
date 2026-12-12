@@ -859,8 +859,9 @@ class MyDocBotApp(BaseNotesApp):
         if new in aliases:
             self.update_status(f"Alias '{new}' already exists.")
             return
-        if config.rename_alias(self.svc_config, old, new):
-            self.update_status(f"Alias '{new}' already exists.")
+        reason = config.rename_alias(self.svc_config, old, new)
+        if reason:
+            self.update_status(config.alias_failure_message(reason, new if reason == "exists" else old))
             return
         if self.current_alias == old:
             self.current_alias = new

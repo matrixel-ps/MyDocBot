@@ -7,6 +7,12 @@ Open work (bugs, planned features) is tracked in [`docs/backlog.md`](docs/backlo
 ## [Unreleased]
 
 ### Fixed
+- **Rename and set-default follow the on-disk config (B15):** `rename_alias`
+  no longer recreates an alias another process removed (it changes nothing and
+  reports "Alias '<old>' no longer exists (removed in another session)."), and
+  keeps the on-disk default instead of the session's. `set_default` refuses an
+  alias that is gone from disk. The session fallback remains only for a config
+  file with no aliases.
 - **Config saves no longer overwrite another process's changes (A7):** adding,
   removing or renaming an alias, and setting the history size (CLI, TUI and
   read-only TUI), now take the config file's lock, reload it from disk, apply
