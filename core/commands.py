@@ -334,8 +334,9 @@ def cmd_rename(svc_config, args):
     if new in aliases:
         print(f"Alias '{new}' already exists.")
         return
-    if config.rename_alias(svc_config, old, new):
-        print(f"Alias '{new}' already exists.")
+    reason = config.rename_alias(svc_config, old, new)
+    if reason:
+        print(config.alias_failure_message(reason, new if reason == "exists" else old))
         return
     print(f"--- Renamed '{old}' -> '{new}' ---")
 
@@ -352,26 +353,116 @@ def cmd_current(service, svc_config, current_alias):
     print(f"Title:    {title if title else '(failed to fetch)'}")
 
 
+def split_all_flag(args):
+    """Strip --all from /tag args; returns (remaining_args, all_flag)."""
+    rest = [a for a in args if a != '--all']
+    return rest, len(rest) != len(args)
+
+
 def cmd_tag(service, svc_config, args, current_alias, current_doc_id):
-    if not args:
-        cmd_tag_list(svc_config, current_doc_id)
-    elif args[0] == 'list':
-        cmd_tag_list(svc_config, current_doc_id)
+    args, all_docs = split_all_flag(args)
+    if not args or args[0] == 'list':
+        if all_docs:
+            cmd_tag_list_all(svc_config)
+        else:
+            cmd_tag_list(svc_config, current_doc_id)
     elif args[0] == 'search' and len(args) >= 2:
         rest, since, until = parser.parse_date_flags(args[1:])
-        if rest:
-            cmd_tag_search(svc_config, rest[0], current_doc_id, since, until)
+        if not rest:
+            print("Usage: /tag search <tag> [--since MM/DD/YY] [--until MM/DD/YY] [--all]")
+        elif all_docs:
+            cmd_tag_search_all(svc_config, rest[0], since, until)
         else:
-            print("Usage: /tag search <tag> [--since MM/DD/YY] [--until MM/DD/YY]")
+            cmd_tag_search(svc_config, rest[0], current_doc_id, since, until)
     elif args[0] == 'stats':
-        cmd_tag_stats(svc_config, current_doc_id)
+        if all_docs:
+            cmd_tag_stats_all(svc_config)
+        else:
+            cmd_tag_stats(svc_config, current_doc_id)
     elif args[0] == 'reindex':
-        cmd_tag_reindex(service, current_alias, current_doc_id)
+        if all_docs:
+            for line in reindex_all_lines(service, svc_config.get("aliases", {})):
+                print(line)
+        else:
+            cmd_tag_reindex(service, current_alias, current_doc_id)
     else:
         print(TAG_USAGE)
 
 
-TAG_USAGE = "Usage: /tag list | /tag search <tag> [--since] [--until] | /tag stats | /tag reindex"
+TAG_USAGE = ("Usage: /tag list | /tag search <tag> [--since] [--until] | /tag stats | /tag reindex "
+             "(add --all to cover every alias)")
+
+
+def alias_tag_counts(tags, aliases):
+    """{alias: {tag: note count}} for aliases that have tagged notes (--all, shared by CLI and TUI)."""
+    out = {}
+    for alias, doc_id in aliases.items():
+        counts = {tag: n for tag, entries in tags.items()
+                  if (n := sum(1 for e in entries if e["doc_id"] == doc_id))}
+        if counts:
+            out[alias] = counts
+    return out
+
+
+def alias_tag_matches(tags, aliases, tag, since=None, until=None):
+    """{alias: [entries]} for aliases with notes tagged `tag` in the date range."""
+    out = {}
+    for alias, doc_id in aliases.items():
+        found = parser.filter_tag_entries_by_date(
+            [e for e in tags.get(tag, []) if e["doc_id"] == doc_id], since, until)
+        if found:
+            out[alias] = found
+    return out
+
+
+def reindex_all_lines(service, aliases):
+    """Reindex every alias in turn; one line each. A failing alias is reported, the rest still run."""
+    lines = []
+    for alias, doc_id in aliases.items():
+        try:
+            label = google_docs.fetch_doc_title(service, doc_id) or alias
+            result = parser.reindex_doc(service, doc_id)
+        except Exception as e:
+            lines.append(f"[{alias}] Reindex failed, tag index left unchanged: {e}")
+            continue
+        lines.append(f"[{alias}] {reindex_message(result, label)}")
+    return lines
+
+
+def cmd_tag_list_all(svc_config):
+    groups = alias_tag_counts(parser.load_tags_index(), svc_config.get("aliases", {}))
+    if not groups:
+        print("No tags indexed yet.")
+        return
+    for alias, counts in groups.items():
+        print(f"[{alias}]")
+        for tag, count in sorted(counts.items()):
+            print(f"  #{tag:<18} {count}")
+
+
+def cmd_tag_search_all(svc_config, tag, since=None, until=None):
+    tag = tag.lower().lstrip('#')
+    groups = alias_tag_matches(parser.load_tags_index(), svc_config.get("aliases", {}), tag, since, until)
+    if not groups:
+        print(f"No notes with #{tag}")
+        return
+    print(f"#{tag}  ({sum(len(v) for v in groups.values())} notes)\n")
+    for alias, found in groups.items():
+        print(f"[{alias}] ({len(found)} notes)")
+        for e in found:
+            print(f"  {e['ts']} {e['preview']}")
+
+
+def cmd_tag_stats_all(svc_config):
+    groups = alias_tag_counts(parser.load_tags_index(), svc_config.get("aliases", {}))
+    if not groups:
+        print("No tags indexed yet.")
+        return
+    for alias, counts in groups.items():
+        max_count = max(counts.values())
+        print(f"[{alias}]")
+        for tag, count in sorted(counts.items(), key=lambda x: -x[1]):
+            print(f"  #{tag:<18} {count:<5} {'█' * int(count / max_count * 20)}")
 
 
 def reindex_message(result, label):
@@ -506,10 +597,10 @@ def cmd_help():
     print("  /queue move <n> <alias>        Send queued note n to another alias")
     print("  /search <keyword>              Search all notes in this doc")
     print("  /export [<tag>] [--file <path>]  Export notes to Markdown file")
-    print("  /tag list                      Show all indexed tags")
-    print("  /tag search <t> [--since/--until]  Find notes by tag")
-    print("  /tag stats                     Tag frequency chart")
-    print("  /tag reindex                   Rebuild this doc's tags from the doc")
+    print("  /tag list [--all]              Show all indexed tags (--all: every alias)")
+    print("  /tag search <t> [--since/--until] [--all]  Find notes by tag")
+    print("  /tag stats [--all]             Tag frequency chart")
+    print("  /tag reindex [--all]           Rebuild this doc's tags (--all: every alias)")
     print("  /config show                   Show config settings")
     print(f"  /config set history_size <n>   Set notes loaded on startup "
           f"({validation.MIN_HISTORY_SIZE}-{validation.MAX_HISTORY_SIZE})")

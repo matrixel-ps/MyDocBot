@@ -10,7 +10,7 @@ import os
 import re
 import stat
 
-from . import config, notes, parser
+from . import config, notes, parser, undo
 from .paths import data_path
 
 DISCORD_CONFIG_PATH = data_path('discord_config.json')
@@ -19,6 +19,9 @@ TOKEN_ENV = 'MYDOCBOT_DISCORD_TOKEN'
 
 # "-d <alias> <note>" sends the note to another doc, like `mydocbot -d work "note"`.
 _ALIAS_PREFIX = re.compile(r'-d\s+(\S+)(?:\s+(.*))?\Z', re.DOTALL)
+
+# A DM that is exactly "/undo" or "/undo <alias>" (F12) is a command, not a note.
+_UNDO_COMMAND = re.compile(r'/undo(?:\s+(\S+))?\Z')
 
 
 class DiscordSetupError(Exception):
@@ -94,6 +97,13 @@ def split_alias(text):
     return None, stripped
 
 
+def parse_undo(text):
+    """(True, alias or None) if the whole message is "/undo" or "/undo <alias>",
+    else (False, None)."""
+    match = _UNDO_COMMAND.match(text.strip())
+    return (True, match.group(1)) if match else (False, None)
+
+
 def _queued_reply(result):
     """Like the CLI's queued text, without pointing at /flush or /queue, which
     Discord doesn't have: queued notes go out before the next note sent from
@@ -132,3 +142,19 @@ def write_note(service, text):
     if result.flushed:
         reply += f" (flushed {len(result.flushed)} pending)"
     return "sent", reply
+
+
+def undo_note(service, alias=None):
+    """Undo the last bot-written note of a doc (F12). The doc is resolved as in
+    write_note(): the default alias, or `alias`. Returns (status, reply): status
+    is undo_last()'s, or "error" for a config problem. No confirmation:
+    undo_last() only removes the note while it is still the newest."""
+    svc_config = config.load_config()
+    aliases = svc_config.get("aliases", {})
+    if not aliases:
+        return "error", "No documents configured. Add one with: mydocbot --add <alias> <doc_id>"
+    alias = alias or svc_config.get("default", "")
+    if alias not in aliases:
+        return "error", f"Alias '{alias}' not found. Available: {', '.join(aliases)}"
+    result = undo.undo_last(service, aliases[alias])
+    return result.status, undo.undo_message(result)

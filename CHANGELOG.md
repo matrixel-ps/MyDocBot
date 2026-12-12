@@ -6,7 +6,23 @@ Open work (bugs, planned features) is tracked in [`docs/backlog.md`](docs/backlo
 
 ## [Unreleased]
 
+### Added
+- **`/undo` over Discord (F12):** a DM of exactly `/undo` or `/undo <alias>` from an
+  allowed user removes the last note written to that doc (default doc without an
+  alias), replying with the same message as the CLI. It is never written as a
+  note, and DMs from other users are ignored as before.
+- **`--all` for `/tag` (F9):** `/tag list`, `/tag search <tag>`, `/tag stats` and
+  `/tag reindex` take `--all` (CLI and TUI) to cover every alias, labelling results
+  with their alias. `reindex --all` prints one line per alias; an alias that fails is
+  reported and the others still run. Without `--all` nothing changes.
+
 ### Fixed
+- **Rename and set-default follow the on-disk config (B15):** `rename_alias`
+  no longer recreates an alias another process removed (it changes nothing and
+  reports "Alias '<old>' no longer exists (removed in another session)."), and
+  keeps the on-disk default instead of the session's. `set_default` refuses an
+  alias that is gone from disk. The session fallback remains only for a config
+  file with no aliases.
 - **Config saves no longer overwrite another process's changes (A7):** adding,
   removing or renaming an alias, and setting the history size (CLI, TUI and
   read-only TUI), now take the config file's lock, reload it from disk, apply

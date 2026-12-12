@@ -135,6 +135,19 @@ def remove_alias(session, alias, read=False):
     return _update(read, mutate, session)
 
 
+def alias_failure_message(reason, alias):
+    """User-facing text for a reason returned by rename_alias/set_default.
+
+    `alias` is the alias the reason is about: the new name for "exists", the
+    old/target name for "gone".
+    """
+    if reason == "exists":
+        return f"Alias '{alias}' already exists."
+    if reason == "gone":
+        return f"Alias '{alias}' no longer exists (removed in another session)."
+    return f"Alias '{alias}' not found."
+
+
 def rename_alias(session, old, new, read=False):
     fallback_id = session.get("aliases", {}).get(old) if session else None
 
@@ -144,17 +157,23 @@ def rename_alias(session, old, new, read=False):
             return "exists"
         if old in aliases:
             aliases[new] = aliases.pop(old)
-        elif fallback_id is not None:  # gone from disk: keep the session's doc
+        elif aliases:  # other aliases remain: <old> was removed elsewhere
+            return "gone"
+        elif fallback_id is not None:  # file never written by this session
             aliases[new] = fallback_id
+            cfg["default"] = session.get("default", "")  # nothing on disk to follow
         else:
             return "missing"
-        if cfg.get("default") == old or (session and session.get("default") == old):
+        if cfg.get("default") == old:
             cfg["default"] = new
     return _update(read, mutate, session)
 
 
 def set_default(session, alias, read=False):
     def mutate(cfg):
+        aliases = cfg["aliases"]
+        if alias not in aliases and (aliases or alias not in session.get("aliases", {})):
+            return "gone"
         cfg["default"] = alias
     return _update(read, mutate, session)
 
