@@ -15,12 +15,16 @@ from core import config, google_docs, notes, parser, timestamps, undo, validatio
 from core.commands import (
     QUEUE_USAGE,
     TAG_USAGE,
+    alias_tag_counts,
+    alias_tag_matches,
     export_to_markdown,
     parse_queue_args,
     queue_lines,
     queued_text,
+    reindex_all_lines,
     reindex_message,
     resolve_editor,
+    split_all_flag,
 )
 
 # Maximum number of notes kept in the in-memory session cache (per app instance),
@@ -962,22 +966,70 @@ class MyDocBotApp(BaseNotesApp):
                 self.show_error(f"Export failed: {e}")
 
     def cmd_tag(self, args):
-        if not args:
-            self.cmd_tag_list()
-        elif args[0] == 'list':
-            self.cmd_tag_list()
+        args, all_docs = split_all_flag(args)
+        if not args or args[0] == 'list':
+            self.cmd_tag_list_all() if all_docs else self.cmd_tag_list()
         elif args[0] == 'search' and len(args) >= 2:
             rest, since, until = parser.parse_date_flags(args[1:])
-            if rest:
-                self.cmd_tag_search(rest[0], since, until)
+            if not rest:
+                self.update_status("Usage: /tag search <tag> [--since MM/DD/YY] [--until MM/DD/YY] [--all]")
+            elif all_docs:
+                self.cmd_tag_search_all(rest[0], since, until)
             else:
-                self.update_status("Usage: /tag search <tag> [--since MM/DD/YY] [--until MM/DD/YY]")
+                self.cmd_tag_search(rest[0], since, until)
         elif args[0] == 'stats':
-            self.cmd_tag_stats()
+            self.cmd_tag_stats_all() if all_docs else self.cmd_tag_stats()
         elif args[0] == 'reindex':
-            self.cmd_tag_reindex()
+            self.cmd_tag_reindex_all() if all_docs else self.cmd_tag_reindex()
         else:
             self.update_status(TAG_USAGE)
+
+    def cmd_tag_reindex_all(self):
+        aliases = dict(self.svc_config.get("aliases", {}))
+
+        def done(lines):
+            self.all_tags = parser.load_tags_index()
+            self._show_in_preview("[b]Reindex (all aliases)[/b]\n\n" + "\n".join(md_escape(x) for x in lines))
+            failed = sum(1 for x in lines if "Reindex failed" in x)
+            self.update_status(f"Reindexed {len(lines) - failed} of {len(lines)} aliases.")
+
+        self.run_api("reindexing all tags", lambda: reindex_all_lines(self._service, aliases), done)
+
+    def cmd_tag_list_all(self):
+        groups = alias_tag_counts(parser.load_tags_index(), self.svc_config.get("aliases", {}))
+        if not groups:
+            self.update_status("No tags indexed yet.")
+            return
+        lines = []
+        for alias, counts in groups.items():
+            lines.append(f"[b]{md_escape(alias)}[/b]")
+            lines += [f"  #{md_escape(tag):<20} {n} notes" for tag, n in sorted(counts.items())]
+        self._show_in_preview("[b]Tag Index (all aliases)[/b]\n\n" + "\n".join(lines))
+
+    def cmd_tag_search_all(self, tag, since=None, until=None):
+        tag = tag.lower().lstrip('#')
+        groups = alias_tag_matches(parser.load_tags_index(), self.svc_config.get("aliases", {}), tag, since, until)
+        if not groups:
+            self.update_status(f"No notes with #{tag}")
+            return
+        lines = [f"[#f9e2af]#{md_escape(tag)}[/]   {sum(len(v) for v in groups.values())} notes\n"]
+        for alias, found in groups.items():
+            lines.append(f"[b]{md_escape(alias)}[/b] ({len(found)} notes)")
+            lines += [f"  [#a6e3a1]{md_escape(e['ts'])}[/] {md_escape(e['preview'])}" for e in found]
+        self._show_in_preview("\n".join(lines))
+
+    def cmd_tag_stats_all(self):
+        groups = alias_tag_counts(parser.load_tags_index(), self.svc_config.get("aliases", {}))
+        if not groups:
+            self.update_status("No tags indexed yet.")
+            return
+        lines = ["[b]Tag Frequency (all aliases)[/b]\n"]
+        for alias, counts in groups.items():
+            max_count = max(counts.values())
+            lines.append(f"[b]{md_escape(alias)}[/b]")
+            for tag, n in sorted(counts.items(), key=lambda x: -x[1]):
+                lines.append(f"  #{md_escape(tag):<20} {'█' * int(n / max_count * 20)} {n}")
+        self._show_in_preview("\n".join(lines))
 
     def _show_in_preview(self, text):
         preview = self.query_one("#preview-pane")
@@ -1171,10 +1223,10 @@ class MyDocBotApp(BaseNotesApp):
             "  /more                       Load older notes beyond startup\n"
             "  /export [<tag>] [--file]     Export notes to Markdown file\n"
             "  /search <keyword>           Search all notes in this doc\n"
-            "  /tag list                   Show all tags\n"
-            "  /tag search <tag>           Find notes by tag\n"
-            "  /tag stats                  Tag frequency chart\n"
-            "  /tag reindex                Rebuild this doc's tags from the doc\n"
+            "  /tag list [--all]           Show all tags (--all: every alias)\n"
+            "  /tag search <tag> [--all]   Find notes by tag\n"
+            "  /tag stats [--all]          Tag frequency chart\n"
+            "  /tag reindex [--all]        Rebuild tags from the doc (--all: every alias)\n"
             "  /config show                Show config settings\n"
             "  /config set history_size    Set notes loaded on startup\n"
             "  /help                       This message\n\n"

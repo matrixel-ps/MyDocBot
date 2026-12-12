@@ -6,6 +6,12 @@ Open work (bugs, planned features) is tracked in [`docs/backlog.md`](docs/backlo
 
 ## [Unreleased]
 
+### Added
+- **`--all` for `/tag` (F9):** `/tag list`, `/tag search <tag>`, `/tag stats` and
+  `/tag reindex` take `--all` (CLI and TUI) to cover every alias, labelling results
+  with their alias. `reindex --all` prints one line per alias; an alias that fails is
+  reported and the others still run. Without `--all` nothing changes.
+
 ### Fixed
 - **Rename and set-default follow the on-disk config (B15):** `rename_alias`
   no longer recreates an alias another process removed (it changes nothing and

@@ -384,9 +384,9 @@ Type `/help` in any interface for its list.
 | `/queue drop <n>` | Discard queued note `n` (the CLI asks first; its text is shown) | ✓ | ✓ | |
 | `/queue move <n> <alias>` | Send queued note `n` to another alias | ✓ | ✓ | |
 | `/undo` | Remove your last note from this doc, if it's still at the top (the CLI asks first) | ✓ | ✓ | |
-| `/tag list` / `/tag stats` | Tags in this doc, with counts / a bar chart | ✓ | ✓ | |
-| `/tag search <tag> [--since D] [--until D]` | Notes with a tag; dates `MM/DD/YY` or `MM/DD/YYYY` | ✓ | ✓ | |
-| `/tag reindex` | Rebuild this doc's tags from the doc itself | ✓ | ✓ | |
+| `/tag list` / `/tag stats` | Tags in this doc, with counts / a bar chart; `--all` covers every alias, grouped by alias | ✓ | ✓ | |
+| `/tag search <tag> [--since D] [--until D]` | Notes with a tag; dates `MM/DD/YY` or `MM/DD/YYYY`; `--all` searches every alias | ✓ | ✓ | |
+| `/tag reindex` | Rebuild this doc's tags from the doc itself; `--all` runs once per alias (a failing alias is reported, the rest still run) | ✓ | ✓ | |
 | `/export [<tag>] [--file <path>]` | Save notes (with a tag, or recent ones) as Markdown | ✓ | ✓ | |
 | `/config show` / `/config set history_size <n>` | Show or set `history_size` | ✓ | ✓ | |
 | `/help` | List commands | ✓ | ✓ | ✓ |

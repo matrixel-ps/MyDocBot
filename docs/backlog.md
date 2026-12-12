@@ -21,7 +21,7 @@ here instead of keeping their own lists. Finished work is recorded in
 
 ## Suggested order
 
-1. **F9:** multi-doc tag aggregation.
+Nothing queued.
 
 ## Bugs
 
@@ -41,7 +41,6 @@ here instead of keeping their own lists. Finished work is recorded in
 |---|---|---|---|---|---|---|
 | F7 | **Configurable note formats per alias** | open | low | L | core/google_docs.py, core/config.py | Replace the two hard-coded parsers with a format setting per alias, so the read-only TUI can browse other doc layouts without new code. |
 | F8 | **Tag autocomplete in TUI** | open | low | M | mydocbot_app.py | Suggest known tags from `tags_index.json` when the user types `#` in the read/write TUI input (`on_text_area_changed`). |
-| F9 | **Multi-doc tag aggregation** | open | low | S | core/commands.py `cmd_tag_*`, mydocbot_app.py | An `--all` flag for `/tag` commands to aggregate across all configured docs, not just the active one. `/tag reindex` (F4) is per-doc too; `--all` there would loop over the aliases. |
 | F12 | **`/undo` over Discord** | open | low | S | core/discord_handler.py, discord_bot.py | Let the allowlisted user undo their last bot-written note with a DM (e.g. `/undo`), using `undo.undo_last()`. Left out of F3. |
 
 ## Architecture & refactors
