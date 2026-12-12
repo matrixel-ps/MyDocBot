@@ -21,14 +21,12 @@ here instead of keeping their own lists. Finished work is recorded in
 
 ## Suggested order
 
-1. **A7:** config saves that don't overwrite another process's changes.
-2. **F9:** multi-doc tag aggregation.
+1. **F9:** multi-doc tag aggregation.
 
 ## Bugs
 
 | ID | Task | Status | Pri | Size | Location | Notes |
 |---|---|---|---|---|---|---|
-| B13 | **A `BrokenPipeError` on send fails all 3 retries** | open | low | S | core/google_docs.py `_api_call_with_retry` | Seen once in the bot's journal (2026-11-15 14:20, `Watch: can't read log — BrokenPipeError`). It is a `ConnectionError`, so it is retried, but httplib2 keeps the connection in its pool when `conn.request()` (the send) raises a `socket.error` other than ENETUNREACH/EADDRNOTAVAIL: only timeouts are popped from `Http.connections`. So every retry reuses the dead socket. Fix idea: before retrying a `ConnectionError`/`SSLError`, close the pooled connections (`service._http.http.connections`, via the google-auth `AuthorizedHttp` wrapper), with a test. Watch the journal first to see how often it happens after B12. |
 
 ## Privacy & repo hygiene
 
@@ -50,7 +48,6 @@ here instead of keeping their own lists. Finished work is recorded in
 
 | ID | Task | Status | Pri | Size | Location | Notes |
 |---|---|---|---|---|---|---|
-| A7 | **Config saves overwrite changes made by another process** | open | low | S | core/commands.py, mydocbot_app.py `save_config` callers, main.py | The CLI and TUI load `docs_config.json` / `read_config.json` once at startup and later save that whole session copy, so an alias added in one process is lost when another saves. A6's lock doesn't help: there is no short load-modify-save to wrap. Fix by reloading under `storage.locked()` and applying just the one change (add/remove/rename alias, set default, history size). |
 
 ## Docs & agent workflow
 

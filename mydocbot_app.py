@@ -211,7 +211,7 @@ class BaseNotesApp(App):
     def _load_config(self):
         raise NotImplementedError
 
-    def _save_config(self, cfg):
+    def _add_alias(self, alias, doc_id):
         raise NotImplementedError
 
     def _resolve_alias(self, cfg, alias):
@@ -521,8 +521,9 @@ class BaseNotesApp(App):
         if alias in aliases:
             self.update_status(f"Alias '{alias}' already exists.")
             return
-        aliases[alias] = doc_id
-        self._save_config(self.svc_config)
+        if self._add_alias(alias, doc_id):
+            self.update_status(f"Alias '{alias}' already exists.")
+            return
         self.update_status(f"Added '{alias}'{self.ADD_SUCCESS_SUFFIX}")
 
     def cmd_current(self):
@@ -657,8 +658,8 @@ class MyDocBotApp(BaseNotesApp):
     def _load_config(self):
         return config.load_config()
 
-    def _save_config(self, cfg):
-        config.save_config(cfg)
+    def _add_alias(self, alias, doc_id):
+        return config.add_alias(self.svc_config, alias, doc_id)
 
     def _resolve_alias(self, cfg, alias):
         return config.resolve_alias(cfg, alias)
@@ -836,10 +837,7 @@ class MyDocBotApp(BaseNotesApp):
         # before changing anything rather than leave a half-done removal.
         if alias == self.current_alias and self._refuse_if_busy():
             return
-        aliases.pop(alias)
-        if self.svc_config.get("default") == alias:
-            self.svc_config["default"] = next(iter(aliases)) if aliases else ""
-        config.save_config(self.svc_config)
+        config.remove_alias(self.svc_config, alias)
         if alias == self.current_alias:
             self.switch_to_any_doc()
         else:
@@ -861,12 +859,11 @@ class MyDocBotApp(BaseNotesApp):
         if new in aliases:
             self.update_status(f"Alias '{new}' already exists.")
             return
-        aliases[new] = aliases.pop(old)
-        if self.svc_config.get("default") == old:
-            self.svc_config["default"] = new
+        if config.rename_alias(self.svc_config, old, new):
+            self.update_status(f"Alias '{new}' already exists.")
+            return
         if self.current_alias == old:
             self.current_alias = new
-        config.save_config(self.svc_config)
         self.update_status(f"Renamed '{old}' -> '{new}'")
 
     def cmd_edit(self):
@@ -1139,9 +1136,8 @@ class MyDocBotApp(BaseNotesApp):
                 if not valid:
                     self.update_status(f"Invalid: {msg}")
                     return
-                self.svc_config["history_size"] = int(value)
+                config.set_history_size(self.svc_config, value)
                 self._history_size = int(value)
-                config.save_config(self.svc_config)
                 self.update_status(
                     f"history_size set to {value}. Use /switch to reload notes."
                 )
@@ -1209,8 +1205,8 @@ class ReadOnlyApp(BaseNotesApp):
     def _load_config(self):
         return config.load_read_config()
 
-    def _save_config(self, cfg):
-        config.save_read_config(cfg)
+    def _add_alias(self, alias, doc_id):
+        return config.add_alias(self.svc_config, alias, doc_id, read=True)
 
     def _resolve_alias(self, cfg, alias):
         return config.resolve_read_alias(cfg, alias)

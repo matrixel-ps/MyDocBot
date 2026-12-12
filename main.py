@@ -143,8 +143,9 @@ def main():
         if alias in aliases:
             print(f"Alias '{alias}' already exists.")
             return
-        aliases[alias] = doc_id
-        config.save_config(svc_config)
+        if config.add_alias(svc_config, alias, doc_id):
+            print(f"Alias '{alias}' already exists.")
+            return
         print(f"Added alias '{alias}' ({doc_id}).")
         return
 
