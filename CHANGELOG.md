@@ -7,6 +7,10 @@ Open work (bugs, planned features) is tracked in [`docs/backlog.md`](docs/backlo
 ## [Unreleased]
 
 ### Added
+- **`/undo` over Discord (F12):** a DM of exactly `/undo` or `/undo <alias>` from an
+  allowed user removes the last note written to that doc (default doc without an
+  alias), replying with the same message as the CLI. It is never written as a
+  note, and DMs from other users are ignored as before.
 - **`--all` for `/tag` (F9):** `/tag list`, `/tag search <tag>`, `/tag stats` and
   `/tag reindex` take `--all` (CLI and TUI) to cover every alias, labelling results
   with their alias. `reindex --all` prints one line per alias; an alias that fails is

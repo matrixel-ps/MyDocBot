@@ -196,9 +196,11 @@ met with Sam #standup          → default doc
 The bot replies with one line: `Prepended to log on [10/25/26] (14:31)|`, why
 the note was queued, or why it was rejected. It only obeys DMs from the user
 IDs in `discord_config.json`. Server channels and everyone else get no reply;
-a DM from someone else is logged with their ID. Notes are the only thing you
-can send it; there are no `/` commands. Aliases added with `--add` or `/add`
-work right away. It can also [watch read-only docs](#watching-read-only-docs)
+a DM from someone else is logged with their ID. Aliases added with `--add` or `/add`
+work right away. The one command is `/undo` (or `/undo work` for another
+alias): it removes the last note the bot or CLI wrote to that doc, but only
+while it is still the newest thing at the top, and it never asks to confirm.
+The message is not written as a note. It can also [watch read-only docs](#watching-read-only-docs)
 and DM you when they change.
 
 **Create the bot (once):**

@@ -36,13 +36,19 @@ class NoteBot:
                 # Logged (never answered) so the owner can find their own ID.
                 self.log(f"Ignored a DM from user {author_id} (not in allowed_user_ids).")
             return
+        is_undo, undo_alias = discord_handler.parse_undo(message.content)
         async with self._google_lock:
             try:
-                status, reply = await asyncio.to_thread(discord_handler.write_note, self.service, message.content)
+                if is_undo:
+                    status, reply = await asyncio.to_thread(discord_handler.undo_note, self.service, undo_alias)
+                    status = f"undo {status}"
+                else:
+                    status, reply = await asyncio.to_thread(discord_handler.write_note, self.service, message.content)
             except Exception as e:  # keep the bot alive and tell the sender
                 status = f"error ({type(e).__name__}: {e})"
-                reply = "Something went wrong; the note may not have been saved. Check the bot's log."
-        self.log(f"Note from {author_id}: {status}")  # never the note text
+                reply = ("Something went wrong; nothing was undone. Check the bot's log." if is_undo else
+                         "Something went wrong; the note may not have been saved. Check the bot's log.")
+        self.log(f"{'Command' if is_undo else 'Note'} from {author_id}: {status}")  # never the note text
         await message.reply(reply, mention_author=False)
 
     async def run_watcher(self, watch, notify, sleep=asyncio.sleep):
