@@ -51,4 +51,3 @@ Nothing queued.
 
 | ID | Task | Status | Pri | Size | Location | Notes |
 |---|---|---|---|---|---|---|
-| D13 | **Contributor docs and issue templates** | open | med | S | CONTRIBUTING.md, .github/ISSUE_TEMPLATE/, .github/pull_request_template.md | The repo is public with Issues on, and GitHub's community profile is at 57% (no contributing guide, issue templates or PR template). `CONTRIBUTING.md`: set up a venv, run `bash lint.sh`, branch from `dev` (`main` is the latest release), tests stay mocked and never touch real data files. A bug-report issue form asking for the version, OS and command, with a clear warning never to paste doc IDs, notes, `token.json` or `credentials.json`, and a link to `SECURITY.md` for vulnerabilities (plus `config.yml` turning off blank issues). An optional short PR template (lint passes, CHANGELOG entry if user-facing). |

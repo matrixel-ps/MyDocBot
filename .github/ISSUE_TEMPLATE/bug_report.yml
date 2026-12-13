@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in MyDocBot does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## WARNING: do not paste private data
+        Never paste doc IDs, note contents, `token.json` or `credentials.json`
+        into this form, including in logs or screenshots. Replace them with
+        placeholders. To report a security vulnerability, do not use an issue:
+        see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: MyDocBot version
+      description: For example 0.1.0, or the commit if you run from source.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Fedora 45, macOS 15, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12.4"
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you ran
+      description: The command or slash command, with any doc IDs removed.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, what happened instead, and any error text with private data removed.
+    validations:
+      required: true
