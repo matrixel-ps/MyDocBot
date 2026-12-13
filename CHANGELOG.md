@@ -7,6 +7,10 @@ Open work (bugs, planned features) is tracked in [`docs/backlog.md`](docs/backlo
 ## [Unreleased]
 
 ### Added
+- **Contributor docs and issue templates (D13):** `CONTRIBUTING.md` (venv, `bash lint.sh`,
+  branch from `dev`, mocked tests), a bug-report issue form that warns against pasting
+  private data, an issue `config.yml` (blank issues off, link to `SECURITY.md`) and a
+  pull request template.
 - **`/undo` over Discord (F12):** a DM of exactly `/undo` or `/undo <alias>` from an
   allowed user removes the last note written to that doc (default doc without an
   alias), replying with the same message as the CLI. It is never written as a

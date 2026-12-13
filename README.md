@@ -493,6 +493,8 @@ The TUI uses a dark, Catppuccin-inspired theme.
 See [`docs/architecture.md`](docs/architecture.md) for how the pieces fit:
 the data flow, modules, TUI structure, file formats and the test layout.
 
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to contribute.
+
 ### Testing
 
 ```bash
